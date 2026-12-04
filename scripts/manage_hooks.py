@@ -24,7 +24,7 @@ import tomllib
 import zipfile
 from pathlib import Path
 
-from manage_lib.build_helpers import get_project_install_dir
+from manage_lib.build_helpers import get_project_install_dir, require_tools
 from manage_lib.utils import download_file
 
 logger = logging.getLogger(__name__)
@@ -54,14 +54,10 @@ def do_doctor(context, proj, proj_dir: Path) -> None:
     plat = context.host.sys_platform
     needed: list[str] = []
     if plat in ("linux", "steamrt"):
-        needed = ["cmake", "pkg-config"]
+        needed = ["cmake", "gcc", "g++", "pkg-config"]
     elif plat == "darwin":
         needed = ["hdiutil"]
-
-    missing = [tool for tool in needed if not shutil.which(tool)]
-    if missing:
-        logger.error(f"[sdl] Missing prerequisite(s) to build ass-sdl: {', '.join(missing)}")
-        sys.exit(2)
+    require_tools(proj.name, needed)
 
 
 def do_setup(context, proj, proj_dir: Path) -> None:
