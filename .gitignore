@@ -1,0 +1,6 @@
+downloads/
+build-lin/
+build-mac/
+build-win/
+__pycache__/
+*.pyc
