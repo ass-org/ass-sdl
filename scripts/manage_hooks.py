@@ -137,7 +137,15 @@ def do_make(context, proj, proj_dir: Path) -> None:
         with tempfile.TemporaryDirectory() as mnt:
             subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mnt, str(dmg)], check=True)
             try:
-                fw_src = Path(mnt) / "SDL3.framework"
+                mnt_path = Path(mnt)
+                candidates = sorted(
+                    p for p in mnt_path.rglob("SDL3.framework")
+                    if p.is_dir() and ("macos" in str(p).lower() or p.parent == mnt_path)
+                )
+                if not candidates:
+                    entries = [p.name for p in mnt_path.iterdir()]
+                    raise FileNotFoundError(f"SDL3.framework not found in {dmg.name} (root entries: {entries})")
+                fw_src = candidates[0]
                 stage.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(fw_src, fw_dst, symlinks=True)
             finally:
