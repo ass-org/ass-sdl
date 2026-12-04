@@ -111,6 +111,13 @@ def do_make(context, proj, proj_dir: Path) -> None:
             )
             subprocess.run(["cmake", "--build", str(bld_dir), "--parallel"], check=True)
             subprocess.run(["cmake", "--install", str(bld_dir)], check=True)
+        # Make sdl3.pc relocatable across CI runners and local prebuilts/ directories
+        for pc_file in stage.rglob("*.pc"):
+            rel_depth = len(pc_file.parent.relative_to(stage).parts)
+            rel_prefix = "${pcfiledir}" + ("/.." * rel_depth)
+            lines = pc_file.read_text(encoding="utf-8").splitlines()
+            new_lines = [f"prefix={rel_prefix}" if l.startswith("prefix=") else l for l in lines]
+            pc_file.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
         return
 
     if plat == "win32":
