@@ -47,7 +47,7 @@ def _stage_dir(context, proj_dir: Path) -> Path:
 
 
 def _uses_system_sdl(context) -> bool:
-    return context.options.profile == "distro" or context.host.sys_platform == "steamrt"
+    return context.options.dist == "distro" or context.host.sys_platform == "steamrt"
 
 
 def do_doctor(context, proj, proj_dir: Path) -> None:
