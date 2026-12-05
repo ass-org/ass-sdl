@@ -46,8 +46,12 @@ def _stage_dir(context, proj_dir: Path) -> Path:
     raise RuntimeError(f"Unsupported platform for ass-sdl: {plat}")
 
 
+def _uses_system_sdl(context) -> bool:
+    return context.options.profile == "distro" or context.host.sys_platform == "steamrt"
+
+
 def do_doctor(context, proj, proj_dir: Path) -> None:
-    if context.options.profile == "distro":
+    if _uses_system_sdl(context):
         return
     if getattr(context.options, "skip_build_checks", False):
         return
@@ -61,8 +65,8 @@ def do_doctor(context, proj, proj_dir: Path) -> None:
 
 
 def do_setup(context, proj, proj_dir: Path) -> None:
-    if context.options.profile == "distro":
-        logger.info("[sdl] Distro profile uses system SDL3 unconditionally; skipping fetch.")
+    if _uses_system_sdl(context):
+        logger.info("[sdl] System SDL3 is used unconditionally (distro/steamrt); skipping fetch.")
         return
     cfg = _load_sdl_cfg(proj_dir)
     dl_dir = proj_dir / "downloads"
@@ -76,8 +80,8 @@ def do_setup(context, proj, proj_dir: Path) -> None:
 
 
 def do_make(context, proj, proj_dir: Path) -> None:
-    if context.options.profile == "distro":
-        logger.info("[sdl] Distro profile uses system SDL3 unconditionally; skipping build.")
+    if _uses_system_sdl(context):
+        logger.info("[sdl] System SDL3 is used unconditionally (distro/steamrt); skipping build.")
         return
     cfg = _load_sdl_cfg(proj_dir)
     dl_dir = proj_dir / "downloads"
@@ -160,8 +164,8 @@ def do_make(context, proj, proj_dir: Path) -> None:
 
 
 def do_install(context, proj, proj_dir: Path) -> None:
-    if context.options.profile == "distro":
-        logger.info("[sdl] Distro profile uses system SDL3 unconditionally; skipping install.")
+    if _uses_system_sdl(context):
+        logger.info("[sdl] System SDL3 is used unconditionally (distro/steamrt); skipping install.")
         return
     stage = _stage_dir(context, proj_dir)
     if not stage.is_dir():
