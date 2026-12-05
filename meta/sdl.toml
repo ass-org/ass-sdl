@@ -1,8 +1,12 @@
-# ASS SDL - Upstream SDL3 release metadata (official libsdl-org URLs only)
+# ASS SDL - Upstream SDL3 release metadata (mirrored on ass-project.org)
 # Future home of the separated SDL_gpu fork shared library.
 
 [sdl3]
 version = "3.4.22"
-linux_src_url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz"
-win32_url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-devel-3.4.22-VC.zip"
-darwin_url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.dmg"
+project_home = "https://github.com/libsdl-org/SDL"
+linux_src_url = "https://ass-project.org/mirror/assets/SDL3-3.4.22.tar.gz"
+linux_src_sha256 = "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427"
+win32_url = "https://ass-project.org/mirror/assets/SDL3-devel-3.4.22-VC.zip"
+win32_sha256 = "8e2abf2c6a0d91593b1cc9af6da5368f916da7fc8defae1bb1921247ba30954b"
+darwin_url = "https://ass-project.org/mirror/assets/SDL3-3.4.22.dmg"
+darwin_sha256 = "9f5e89a9280b25ed82fc74f647d56fc75e5aac10da3e79851db43c9725365231"
