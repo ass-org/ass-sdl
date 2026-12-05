@@ -79,7 +79,7 @@ def do_setup(context, proj, proj_dir: Path) -> None:
         download_file(cfg["darwin_url"], dl_dir / f"SDL3-{cfg['version']}.dmg", sha256=cfg.get("darwin_sha256", ""))
 
 
-def do_make(context, proj, proj_dir: Path) -> None:
+def do_build(context, proj, proj_dir: Path) -> None:
     if _uses_system_sdl(context):
         logger.info("[sdl] System SDL3 is used unconditionally (distro/steamrt); skipping build.")
         return
@@ -169,7 +169,7 @@ def do_install(context, proj, proj_dir: Path) -> None:
         return
     stage = _stage_dir(context, proj_dir)
     if not stage.is_dir():
-        raise FileNotFoundError(f"[sdl] Staged SDL3 not found at {stage}. Run 'manage.py make sdl' first.")
+        raise FileNotFoundError(f"[sdl] Staged SDL3 not found at {stage}. Run 'manage.py build sdl' first.")
     inst_dir = get_project_install_dir(context, proj.name)
     if inst_dir.exists():
         shutil.rmtree(inst_dir)
