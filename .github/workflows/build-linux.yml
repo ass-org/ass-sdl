@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 env:
-  BUILD_TYPE: RelWithDebInfo
+  BUILD_TYPE: Debug
   VERBOSE: "1"
   PROJECT: sdl
 
@@ -29,6 +29,10 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/ass
           path: ass
+
+      - name: set BUILD_TYPE to RelWithDebInfo
+        if: github.ref_type == 'tag'
+        run: echo "BUILD_TYPE=RelWithDebInfo" >> "$GITHUB_ENV"
 
       - name: apt update
         run: sudo apt-get update
@@ -55,6 +59,10 @@ jobs:
         working-directory: ass
         run: python3 ./manage.py build "$PROJECT" --dist=portable
 
+      - name: test
+        working-directory: ass
+        run: python3 ./manage.py test "$PROJECT" --dist=portable --without-gpu
+
       - name: install
         working-directory: ass
         run: python3 ./manage.py install "$PROJECT" --dist=portable
@@ -68,8 +76,7 @@ jobs:
         with:
           name: ${{ env.ARTIFACT }}
           path: artifacts/${{ env.ARTIFACT }}
-          compression-level: 0
-          retention-days: 90
+          retention-days: ${{ env.BUILD_TYPE == 'RelWithDebInfo' && 90 || 5 }}
 
       - name: publish release / prerelease
         if: github.ref_type == 'tag'
