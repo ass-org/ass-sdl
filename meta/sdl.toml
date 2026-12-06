@@ -1,12 +1,22 @@
-# ASS SDL - Upstream SDL3 release metadata (mirrored on ass-project.org)
-# Future home of the separated SDL_gpu fork shared library.
+# ASS SDL - Upstream SDL3 & SDL3_image release metadata (mirrored on ass-project.org)
+# Also houses forksdl (SDL_GPU fork built via CMake).
 
 [sdl3]
 version = "3.4.22"
 project_home = "https://github.com/libsdl-org/SDL"
-linux_src_url = "https://ass-project.org/mirror/assets/SDL3-3.4.22.tar.gz"
+linux_src_url = "https://ass-project.org/mirror/libs/SDL3-3.4.22.tar.gz"
 linux_src_sha256 = "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427"
-win32_url = "https://ass-project.org/mirror/assets/SDL3-devel-3.4.22-VC.zip"
+win32_url = "https://ass-project.org/mirror/libs/SDL3-devel-3.4.22-VC.zip"
 win32_sha256 = "8e2abf2c6a0d91593b1cc9af6da5368f916da7fc8defae1bb1921247ba30954b"
-darwin_url = "https://ass-project.org/mirror/assets/SDL3-3.4.22.dmg"
+darwin_url = "https://ass-project.org/mirror/libs/SDL3-3.4.22.dmg"
 darwin_sha256 = "9f5e89a9280b25ed82fc74f647d56fc75e5aac10da3e79851db43c9725365231"
+
+[sdl3_image]
+version = "3.4.10"
+project_home = "https://github.com/libsdl-org/SDL_image"
+linux_src_url = "https://ass-project.org/mirror/libs/SDL3_image-3.4.10.tar.gz"
+linux_src_sha256 = "081f583c499b34e0b573d84b7e13cdb6f74328eb35510e1a38504f22a20f7ebb"
+win32_url = "https://ass-project.org/mirror/libs/SDL3_image-devel-3.4.10-VC.zip"
+win32_sha256 = "fbade31d0f0f4ed6ddd147e1a82ef3ca15153e5a301f898fa37137fb84929716"
+darwin_url = "https://ass-project.org/mirror/libs/SDL3_image-3.4.10.dmg"
+darwin_sha256 = "7143c92f9ba8d350f039bc562b2bbcb0176d004723ed5d2099a1dc1888e417da"
