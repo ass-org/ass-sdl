@@ -51,6 +51,7 @@ jobs:
 
       - name: test
         working-directory: ass
+        shell: bash
         run: python3 ./manage.py test "$PROJECT" --dist=portable --without-gpu
 
       - name: install

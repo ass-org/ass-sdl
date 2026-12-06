@@ -1,4 +1,3 @@
-# ASS SDL - manage.py per-project hooks (upstream SDL3 + forksdl via CMake)
 # This file is part of ASS.
 #
 # ASS is free software: you can redistribute it and/or modify it under the terms of the Affero GNU
@@ -14,6 +13,7 @@
 #
 # Copyright 2026 ludolpif <ludolpif@ass-project.org> and ASS contributors.
 
+# ASS SDL - manage.py per-project hooks (upstream SDL3 + forksdl via CMake)
 import logging
 import os
 import shutil
@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 from manage_lib.build_helpers import find_cmake, get_project_install_dir, require_tools
-from manage_lib.utils import download_file, extract_archive
+from manage_lib.utils import download_file, extract_archive, run_cmd
 
 logger = logging.getLogger(__name__)
 
@@ -85,15 +85,15 @@ def _build_forksdl(context, proj_dir: Path, stage: Path) -> None:
     ]
     if plat != "win32":
         cfg_cmd.append("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
-    subprocess.run(cfg_cmd, env=env, check=True)
+    run_cmd(proj_dir, cfg_cmd, env=env)
     build_cmd = [cmake_bin, "--build", str(bld_dir), "--parallel"]
     if plat == "win32":
         build_cmd += ["--config", "RelWithDebInfo"]
-    subprocess.run(build_cmd, env=env, check=True)
+    run_cmd(proj_dir, build_cmd, env=env)
     inst_cmd = [cmake_bin, "--install", str(bld_dir)]
     if plat == "win32":
         inst_cmd += ["--config", "RelWithDebInfo"]
-    subprocess.run(inst_cmd, env=env, check=True)
+    run_cmd(proj_dir, inst_cmd, env=env)
     _make_pc_relocatable(stage)
 
 
@@ -232,7 +232,7 @@ def do_test(context, proj, proj_dir: Path) -> None:
         dll_dirs = [str(d) for d in (stage / "lib" / "x64", stage / "bin") if d.is_dir()]
         if dll_dirs:
             env["PATH"] = os.pathsep.join([*dll_dirs, env.get("PATH", "")])
-    subprocess.run(cmd, env=env, check=True)
+    run_cmd(proj_dir, cmd, env=env)
 
 
 def do_install(context, proj, proj_dir: Path) -> None:
