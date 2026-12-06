@@ -83,7 +83,9 @@ def _build_forksdl(context, proj_dir: Path, stage: Path) -> None:
         f"-DCMAKE_INSTALL_PREFIX={stage}",
         f"-DCMAKE_PREFIX_PATH={stage}",
     ]
-    if plat != "win32":
+    if plat == "win32":
+        cfg_cmd += ["-DCMAKE_INSTALL_LIBDIR=lib/x64", "-DCMAKE_INSTALL_BINDIR=lib/x64"]
+    else:
         cfg_cmd.append("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
     run_cmd(proj_dir, cfg_cmd, env=env)
     build_cmd = [cmake_bin, "--build", str(bld_dir), "--parallel"]
@@ -193,6 +195,10 @@ def do_build(context, proj, proj_dir: Path) -> None:
                     tmp_path = Path(tmp)
                     extract_archive(archive_img, tmp_path, strip_root=True)
                     shutil.copytree(tmp_path, stage, dirs_exist_ok=True)
+            for unused_arch in ("x86", "arm64"):
+                unused_dir = stage / "lib" / unused_arch
+                if unused_dir.is_dir():
+                    shutil.rmtree(unused_dir)
         elif plat == "darwin":
             fw_dst = stage / "SDL3.framework"
             if not fw_dst.is_dir():
