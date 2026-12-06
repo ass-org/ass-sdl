@@ -1,6 +1,9 @@
-downloads/
 build-lin/
 build-mac/
 build-win/
+download/
 __pycache__/
-*.pyc
+*.swp
+*~
+forksdl/src/gpu/d3d12/D3D12_Blit.h
+forksdl/src/gpu/metal/Metal_Blit.h

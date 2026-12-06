@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: forksdl
+Description: ASS forked SDL_GPU (FSDL_ prefix) built via CMake
+Version: @PROJECT_VERSION@
+Requires: sdl3
+Libs: -L${libdir} -lforksdl
+Cflags: -I${includedir}

@@ -1,4 +1,4 @@
-# ASS SDL - manage.py per-project hooks (SDL3 prebuilt/source)
+# ASS SDL - manage.py per-project hooks (upstream SDL3 + forksdl via CMake)
 # This file is part of ASS.
 #
 # ASS is free software: you can redistribute it and/or modify it under the terms of the Affero GNU
@@ -15,16 +15,16 @@
 # Copyright 2026 ludolpif <ludolpif@ass-project.org> and ASS contributors.
 
 import logging
+import os
 import shutil
 import subprocess
-import sys
 import tarfile
 import tempfile
 import tomllib
 import zipfile
 from pathlib import Path
 
-from manage_lib.build_helpers import get_project_install_dir, require_tools
+from manage_lib.build_helpers import find_cmake, get_project_install_dir, require_tools
 from manage_lib.utils import download_file, extract_archive
 
 logger = logging.getLogger(__name__)
@@ -50,9 +50,54 @@ def _uses_system_sdl(context) -> bool:
     return context.options.dist == "distro" or context.host.sys_platform == "steamrt"
 
 
-def do_doctor(context, proj, proj_dir: Path) -> None:
-    if _uses_system_sdl(context):
+def _make_pc_relocatable(stage: Path) -> None:
+    for pc_file in stage.rglob("*.pc"):
+        rel_depth = len(pc_file.parent.relative_to(stage).parts)
+        rel_prefix = "${pcfiledir}" + ("/.." * rel_depth)
+        lines = pc_file.read_text(encoding="utf-8").splitlines()
+        new_lines = [f"prefix={rel_prefix}" if l.startswith("prefix=") else l for l in lines]
+        pc_file.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+
+
+def _build_forksdl(context, proj_dir: Path, stage: Path) -> None:
+    fork_src = proj_dir / "forksdl"
+    if not (fork_src / "CMakeLists.txt").is_file():
         return
+    if any(stage.rglob("forksdl.pc")):
+        logger.info(f"[sdl] forksdl already built in {stage}")
+        return
+
+    plat = context.host.sys_platform
+    bld_dir = stage.parent / "forksdl-build"
+    env = os.environ.copy()
+    pc_dirs = sorted({str(p.parent) for p in stage.rglob("*.pc")})
+    if pc_dirs:
+        prev = env.get("PKG_CONFIG_PATH", "")
+        env["PKG_CONFIG_PATH"] = os.pathsep.join([*pc_dirs, *([prev] if prev else [])])
+
+    cmake_bin = find_cmake() or "cmake"
+    cfg_cmd = [
+        cmake_bin,
+        "-S", str(fork_src),
+        "-B", str(bld_dir),
+        f"-DCMAKE_INSTALL_PREFIX={stage}",
+        f"-DCMAKE_PREFIX_PATH={stage}",
+    ]
+    if plat != "win32":
+        cfg_cmd.append("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
+    subprocess.run(cfg_cmd, env=env, check=True)
+    build_cmd = [cmake_bin, "--build", str(bld_dir), "--parallel"]
+    if plat == "win32":
+        build_cmd += ["--config", "RelWithDebInfo"]
+    subprocess.run(build_cmd, env=env, check=True)
+    inst_cmd = [cmake_bin, "--install", str(bld_dir)]
+    if plat == "win32":
+        inst_cmd += ["--config", "RelWithDebInfo"]
+    subprocess.run(inst_cmd, env=env, check=True)
+    _make_pc_relocatable(stage)
+
+
+def do_doctor(context, proj, proj_dir: Path) -> None:
     if getattr(context.options, "skip_build_checks", False):
         return
     plat = context.host.sys_platform
@@ -60,109 +105,140 @@ def do_doctor(context, proj, proj_dir: Path) -> None:
     if plat in ("linux", "steamrt"):
         needed = ["cmake", "gcc", "g++", "pkg-config"]
     elif plat == "darwin":
-        needed = ["hdiutil"]
+        needed = ["cmake", "hdiutil"]
+    elif plat == "win32":
+        needed = ["cmake"]
     require_tools(proj.name, needed)
 
 
 def do_setup(context, proj, proj_dir: Path) -> None:
     if _uses_system_sdl(context):
-        logger.info("[sdl] System SDL3 is used unconditionally (distro/steamrt); skipping fetch.")
+        logger.info("[sdl] System SDL3 is used (distro/steamrt); skipping upstream SDL3 fetch.")
         return
-    cfg = _load_sdl_cfg(proj_dir)
-    dl_dir = proj_dir / "downloads"
+    cfg_all = tomllib.loads((proj_dir / "meta" / "sdl.toml").read_text(encoding="utf-8"))
+    cfg = cfg_all["sdl3"]
+    cfg_img = cfg_all.get("sdl3_image")
+    dl_dir = proj_dir / "download"
     plat = context.host.sys_platform
     if plat in ("linux", "steamrt"):
         download_file(cfg["linux_src_url"], dl_dir / f"SDL3-{cfg['version']}.tar.gz", sha256=cfg.get("linux_src_sha256", ""))
+        if cfg_img:
+            download_file(cfg_img["linux_src_url"], dl_dir / f"SDL3_image-{cfg_img['version']}.tar.gz", sha256=cfg_img.get("linux_src_sha256", ""))
     elif plat == "win32":
         download_file(cfg["win32_url"], dl_dir / f"SDL3-devel-{cfg['version']}-VC.zip", sha256=cfg.get("win32_sha256", ""))
+        if cfg_img:
+            download_file(cfg_img["win32_url"], dl_dir / f"SDL3_image-devel-{cfg_img['version']}-VC.zip", sha256=cfg_img.get("win32_sha256", ""))
     elif plat == "darwin":
         download_file(cfg["darwin_url"], dl_dir / f"SDL3-{cfg['version']}.dmg", sha256=cfg.get("darwin_sha256", ""))
+        if cfg_img:
+            download_file(cfg_img["darwin_url"], dl_dir / f"SDL3_image-{cfg_img['version']}.dmg", sha256=cfg_img.get("darwin_sha256", ""))
 
 
 def do_build(context, proj, proj_dir: Path) -> None:
-    if _uses_system_sdl(context):
-        logger.info("[sdl] System SDL3 is used unconditionally (distro/steamrt); skipping build.")
-        return
-    cfg = _load_sdl_cfg(proj_dir)
-    dl_dir = proj_dir / "downloads"
     stage = _stage_dir(context, proj_dir)
     plat = context.host.sys_platform
 
-    if plat in ("linux", "steamrt"):
-        if any(stage.rglob("sdl3.pc")):
-            logger.info(f"[sdl] Already built in {stage}")
-            return
-        tarball = dl_dir / f"SDL3-{cfg['version']}.tar.gz"
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            with tarfile.open(tarball, "r:gz") as tf:
-                tf.extractall(tmp_path)
-            src_dir = next(tmp_path.glob("SDL3-*"))
-            bld_dir = tmp_path / "build"
-            subprocess.run(
-                [
-                    "cmake",
-                    "-S", str(src_dir),
-                    "-B", str(bld_dir),
-                    "-DCMAKE_BUILD_TYPE=Release",
-                    f"-DCMAKE_INSTALL_PREFIX={stage}",
-                    "-DSDL_SHARED=ON",
-                    "-DSDL_STATIC=OFF",
-                    "-DSDL_TESTS=OFF",
-                    "-DSDL_EXAMPLES=OFF",
-                ],
-                check=True,
-            )
-            subprocess.run(["cmake", "--build", str(bld_dir), "--parallel"], check=True)
-            subprocess.run(["cmake", "--install", str(bld_dir)], check=True)
-        # Make sdl3.pc relocatable across CI runners and local prebuilts/ directories
-        for pc_file in stage.rglob("*.pc"):
-            rel_depth = len(pc_file.parent.relative_to(stage).parts)
-            rel_prefix = "${pcfiledir}" + ("/.." * rel_depth)
-            lines = pc_file.read_text(encoding="utf-8").splitlines()
-            new_lines = [f"prefix={rel_prefix}" if l.startswith("prefix=") else l for l in lines]
-            pc_file.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
-        return
+    if not _uses_system_sdl(context):
+        cfg_all = tomllib.loads((proj_dir / "meta" / "sdl.toml").read_text(encoding="utf-8"))
+        cfg = cfg_all["sdl3"]
+        cfg_img = cfg_all.get("sdl3_image")
+        dl_dir = proj_dir / "download"
+        if plat in ("linux", "steamrt"):
+            if not any(stage.rglob("sdl3.pc")):
+                tarball = dl_dir / f"SDL3-{cfg['version']}.tar.gz"
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_path = Path(tmp)
+                    with tarfile.open(tarball, "r:gz") as tf:
+                        tf.extractall(tmp_path)
+                    src_dir = next(tmp_path.glob("SDL3-*"))
+                    bld_dir = tmp_path / "build"
+                    subprocess.run(
+                        [
+                            "cmake", "-S", str(src_dir), "-B", str(bld_dir),
+                            "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_INSTALL_PREFIX={stage}",
+                            "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF", "-DSDL_EXAMPLES=OFF",
+                        ],
+                        check=True,
+                    )
+                    subprocess.run(["cmake", "--build", str(bld_dir), "--parallel"], check=True)
+                    subprocess.run(["cmake", "--install", str(bld_dir)], check=True)
+                _make_pc_relocatable(stage)
+            if cfg_img and not (stage / "include" / "SDL3_image").is_dir():
+                tarball_img = dl_dir / f"SDL3_image-{cfg_img['version']}.tar.gz"
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_path = Path(tmp)
+                    extract_archive(tarball_img, tmp_path)
+                    src_dir = next(tmp_path.glob("SDL3_image-*"))
+                    bld_dir = tmp_path / "bld"
+                    subprocess.run(
+                        [
+                            "cmake", "-S", str(src_dir), "-B", str(bld_dir),
+                            "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_INSTALL_PREFIX={stage}",
+                            f"-DCMAKE_PREFIX_PATH={stage}",
+                            "-DSDLIMAGE_SHARED=ON", "-DSDLIMAGE_STATIC=OFF",
+                            "-DSDLIMAGE_TESTS=OFF", "-DSDLIMAGE_SAMPLES=OFF",
+                        ],
+                        check=True,
+                    )
+                    subprocess.run(["cmake", "--build", str(bld_dir), "--parallel"], check=True)
+                    subprocess.run(["cmake", "--install", str(bld_dir)], check=True)
+                _make_pc_relocatable(stage)
+        elif plat == "win32":
+            if not (stage / "include" / "SDL3").is_dir():
+                archive = dl_dir / f"SDL3-devel-{cfg['version']}-VC.zip"
+                extract_archive(archive, stage, strip_root=True)
+            if cfg_img and not (stage / "include" / "SDL3_image").is_dir():
+                archive_img = dl_dir / f"SDL3_image-devel-{cfg_img['version']}-VC.zip"
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_path = Path(tmp)
+                    extract_archive(archive_img, tmp_path, strip_root=True)
+                    shutil.copytree(tmp_path, stage, dirs_exist_ok=True)
+        elif plat == "darwin":
+            fw_dst = stage / "SDL3.framework"
+            if not fw_dst.is_dir():
+                dmg = dl_dir / f"SDL3-{cfg['version']}.dmg"
+                with tempfile.TemporaryDirectory() as mnt:
+                    subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mnt, str(dmg)], check=True)
+                    try:
+                        mnt_path = Path(mnt)
+                        candidates = sorted(
+                            p for p in mnt_path.rglob("SDL3.framework")
+                            if p.is_dir() and ("macos" in str(p).lower() or p.parent == mnt_path)
+                        )
+                        if not candidates:
+                            raise FileNotFoundError(f"SDL3.framework not found in {dmg.name}")
+                        stage.mkdir(parents=True, exist_ok=True)
+                        shutil.copytree(candidates[0], fw_dst, symlinks=True)
+                    finally:
+                        subprocess.run(["hdiutil", "detach", mnt], check=False)
 
-    if plat == "win32":
-        if (stage / "include").is_dir():
-            logger.info(f"[sdl] Already staged in {stage}")
-            return
-        archive = dl_dir / f"SDL3-devel-{cfg['version']}-VC.zip"
-        extract_archive(archive, stage, strip_root=True)
-        return
+    _build_forksdl(context, proj_dir, stage)
 
-    if plat == "darwin":
-        fw_dst = stage / "SDL3.framework"
-        if fw_dst.is_dir():
-            logger.info(f"[sdl] Already staged at {fw_dst}")
-            return
-        dmg = dl_dir / f"SDL3-{cfg['version']}.dmg"
-        with tempfile.TemporaryDirectory() as mnt:
-            subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mnt, str(dmg)], check=True)
-            try:
-                mnt_path = Path(mnt)
-                candidates = sorted(
-                    p for p in mnt_path.rglob("SDL3.framework")
-                    if p.is_dir() and ("macos" in str(p).lower() or p.parent == mnt_path)
-                )
-                if not candidates:
-                    entries = [p.name for p in mnt_path.iterdir()]
-                    raise FileNotFoundError(f"SDL3.framework not found in {dmg.name} (root entries: {entries})")
-                fw_src = candidates[0]
-                stage.mkdir(parents=True, exist_ok=True)
-                shutil.copytree(fw_src, fw_dst, symlinks=True)
-            finally:
-                subprocess.run(["hdiutil", "detach", mnt], check=False)
+
+def do_test(context, proj, proj_dir: Path) -> None:
+    stage = _stage_dir(context, proj_dir)
+    bld_dir = stage.parent / "forksdl-build"
+    if not bld_dir.is_dir():
+        logger.info(f"[sdl] forksdl build dir not found at {bld_dir}; skipping tests.")
+        return
+    cmake_bin = find_cmake()
+    ctest_bin = str(Path(cmake_bin).with_name("ctest.exe" if context.host.sys_platform == "win32" else "ctest")) if cmake_bin else "ctest"
+    if not Path(ctest_bin).is_file():
+        ctest_bin = "ctest"
+    cmd = [ctest_bin, "--test-dir", str(bld_dir), "--output-on-failure"]
+    env = os.environ.copy()
+    if context.host.sys_platform == "win32":
+        cmd += ["-C", "RelWithDebInfo"]
+        dll_dirs = [str(d) for d in (stage / "lib" / "x64", stage / "bin") if d.is_dir()]
+        if dll_dirs:
+            env["PATH"] = os.pathsep.join([*dll_dirs, env.get("PATH", "")])
+    subprocess.run(cmd, env=env, check=True)
 
 
 def do_install(context, proj, proj_dir: Path) -> None:
-    if _uses_system_sdl(context):
-        logger.info("[sdl] System SDL3 is used unconditionally (distro/steamrt); skipping install.")
-        return
     stage = _stage_dir(context, proj_dir)
     if not stage.is_dir():
-        raise FileNotFoundError(f"[sdl] Staged SDL3 not found at {stage}. Run 'manage.py build sdl' first.")
+        raise FileNotFoundError(f"[sdl] Staged output not found at {stage}. Run 'manage.py build sdl' first.")
     inst_dir = get_project_install_dir(context, proj.name)
     if inst_dir.exists():
         shutil.rmtree(inst_dir)
