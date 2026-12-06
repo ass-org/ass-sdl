@@ -32,6 +32,7 @@ jobs:
 
       - name: set BUILD_TYPE to RelWithDebInfo
         if: github.ref_type == 'tag'
+        shell: bash
         run: echo "BUILD_TYPE=RelWithDebInfo" >> "$GITHUB_ENV"
 
       - name: doctor
