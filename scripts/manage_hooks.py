@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 from manage_lib.build_helpers import get_project_install_dir, require_tools
-from manage_lib.utils import download_file
+from manage_lib.utils import download_file, extract_archive
 
 logger = logging.getLogger(__name__)
 
@@ -129,14 +129,7 @@ def do_build(context, proj, proj_dir: Path) -> None:
             logger.info(f"[sdl] Already staged in {stage}")
             return
         archive = dl_dir / f"SDL3-devel-{cfg['version']}-VC.zip"
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            with zipfile.ZipFile(archive, "r") as zf:
-                zf.extractall(tmp_path)
-            inner = next(tmp_path.glob("SDL3-*"), tmp_path)
-            if stage.exists():
-                shutil.rmtree(stage)
-            shutil.copytree(inner, stage)
+        extract_archive(archive, stage, strip_root=True)
         return
 
     if plat == "darwin":
