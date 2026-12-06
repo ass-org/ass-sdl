@@ -226,6 +226,8 @@ def do_test(context, proj, proj_dir: Path) -> None:
     if not Path(ctest_bin).is_file():
         ctest_bin = "ctest"
     cmd = [ctest_bin, "--test-dir", str(bld_dir), "--output-on-failure"]
+    if getattr(context.options, "without_gpu", False):
+        cmd += ["-LE", "gpu"]
     env = os.environ.copy()
     if context.host.sys_platform == "win32":
         cmd += ["-C", "RelWithDebInfo"]

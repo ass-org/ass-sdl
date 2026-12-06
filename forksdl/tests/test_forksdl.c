@@ -220,10 +220,23 @@ static void test_gpu_or_software_backend(void)
     SDL_Quit();
 }
 
-int main(void)
+int main(int argc, char** argv)
 {
-    test_pure_cpu_contract();
-    test_gpu_or_software_backend();
+    bool run_cpu = true;
+    bool run_gpu = true;
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--cpu") == 0) {
+            run_gpu = false;
+        } else if (strcmp(argv[i], "--gpu") == 0) {
+            run_cpu = false;
+        }
+    }
+    if (run_cpu) {
+        test_pure_cpu_contract();
+    }
+    if (run_gpu) {
+        test_gpu_or_software_backend();
+    }
 
     if (g_failures > 0) {
         fprintf(stderr, "[forksdl_tests] %d assertion(s) FAILED.\n", g_failures);

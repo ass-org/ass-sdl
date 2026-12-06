@@ -61,6 +61,7 @@ jobs:
 
       - name: bundle
         working-directory: ass
+        shell: bash
         run: python3 ./manage.py bundle "$PROJECT" --dist=portable | grep "^ARTIFACT=" >> "$GITHUB_ENV"
 
       - name: upload artifact
