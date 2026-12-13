@@ -311,3 +311,118 @@ static bool METAL_GetTimelineSemaphoreValue(
     }
     return false;
 }
+
+typedef struct MetalQueryPool {
+    id<MTLCounterSampleBuffer> sampleBuffer API_AVAILABLE(macos(10.15));
+    Uint32 count;
+} MetalQueryPool;
+
+static FSDL_GPUQueryPool *METAL_CreateQueryPool(
+    FSDL_GPURenderer *driverData,
+    const FSDL_GPUQueryPoolCreateInfo *createinfo)
+{
+    MetalRenderer *renderer = (MetalRenderer *)driverData;
+    if (!renderer || !renderer->device || !createinfo || createinfo->count == 0) {
+        return NULL;
+    }
+    if (createinfo->type != FSDL_GPU_QUERYTYPE_TIMESTAMP) {
+        return NULL;
+    }
+    if (@available(macOS 10.15, *)) {
+        id<MTLCounterSet> tsSet = nil;
+        for (id<MTLCounterSet> cs in renderer->device.counterSets) {
+            if ([cs.name isEqualToString:MTLCommonCounterSetTimestamp]) {
+                tsSet = cs;
+                break;
+            }
+        }
+        if (!tsSet) {
+            return NULL;
+        }
+        MTLCounterSampleBufferDescriptor *desc = [MTLCounterSampleBufferDescriptor new];
+        desc.counterSet = tsSet;
+        desc.storageMode = MTLStorageModeShared;
+        desc.sampleCount = createinfo->count;
+        NSError *err = nil;
+        id<MTLCounterSampleBuffer> buf = [renderer->device newCounterSampleBufferWithDescriptor:desc error:&err];
+        if (!buf) {
+            return NULL;
+        }
+        MetalQueryPool *qp = (MetalQueryPool *)SDL_calloc(1, sizeof(MetalQueryPool));
+        qp->sampleBuffer = buf;
+        qp->count = createinfo->count;
+        return (FSDL_GPUQueryPool *)qp;
+    }
+    return NULL;
+}
+
+static void METAL_ReleaseQueryPool(
+    FSDL_GPURenderer *driverData,
+    FSDL_GPUQueryPool *query_pool)
+{
+    (void)driverData;
+    MetalQueryPool *qp = (MetalQueryPool *)query_pool;
+    if (!qp) return;
+    if (@available(macOS 10.15, *)) {
+        qp->sampleBuffer = nil;
+    }
+    SDL_free(qp);
+}
+
+static void METAL_ResetQueryPool(
+    FSDL_GPUCommandBuffer *commandBuffer,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 first_query,
+    Uint32 query_count)
+{
+    (void)commandBuffer;
+    (void)query_pool;
+    (void)first_query;
+    (void)query_count;
+}
+
+static void METAL_WriteTimestamp(
+    FSDL_GPUCommandBuffer *commandBuffer,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 query_index)
+{
+    MetalCommandBuffer *cb = (MetalCommandBuffer *)commandBuffer;
+    MetalQueryPool *qp = (MetalQueryPool *)query_pool;
+    if (!cb || !cb->handle || !qp || query_index >= qp->count) return;
+    if (@available(macOS 10.15, *)) {
+        if ([cb->handle.device supportsCounterSampling:MTLCounterSamplingPointAtBlitBoundary]) {
+            id<MTLBlitCommandEncoder> blit = [cb->handle blitCommandEncoder];
+            if (blit) {
+                [blit sampleCountersInBuffer:qp->sampleBuffer atSampleIndex:query_index withBarrier:YES];
+                [blit endEncoding];
+            }
+        }
+    }
+}
+
+static bool METAL_GetTimestampQueryResults(
+    FSDL_GPURenderer *driverData,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 first_query,
+    Uint32 query_count,
+    Uint64 *out_timestamps_ns)
+{
+    (void)driverData;
+    MetalQueryPool *qp = (MetalQueryPool *)query_pool;
+    if (!qp || !out_timestamps_ns || first_query + query_count > qp->count) return false;
+    if (@available(macOS 10.15, *)) {
+        NSData *data = [qp->sampleBuffer resolveCounterRange:NSMakeRange(first_query, query_count)];
+        if (!data || data.length < (NSUInteger)query_count * sizeof(MTLCounterResultTimestamp)) {
+            return false;
+        }
+        const MTLCounterResultTimestamp *ts = (const MTLCounterResultTimestamp *)data.bytes;
+        for (Uint32 i = 0; i < query_count; ++i) {
+            if (ts[i].timestamp == MTLCounterErrorValue) {
+                return false;
+            }
+            out_timestamps_ns[i] = (Uint64)ts[i].timestamp;
+        }
+        return true;
+    }
+    return false;
+}

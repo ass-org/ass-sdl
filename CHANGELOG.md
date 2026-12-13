@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.5.4
+
+- Added GPU timestamp query pool extension API in `forksdl` (`FSDL_CreateGPUQueryPool`, `FSDL_ReleaseGPUQueryPool`, `FSDL_ResetGPUQueryPool`, `FSDL_WriteGPUTimestamp`, `FSDL_GetGPUTimestampQueryResults`), aligned with SDL issue #11696, implemented across Vulkan, D3D12, and Metal backends with GPU roundtrip unit test.
+- Enabled frame pointers (`-fno-omit-frame-pointer`) by default for `forksdl` builds to support clean CPU flamegraphs.
+- Always build `forksdl` as a macOS universal binary (`arm64;x86_64`).
+- Made `forksdl` rebuilds incremental in `scripts/manage_hooks.py`, added `--stress` test filter, and staged `forksdl/LICENSE.txt` on install.
+
 ## v0.5.0
 
 First compilable thing, mostly advanced Hello World.

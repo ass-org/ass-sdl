@@ -397,3 +397,154 @@ static bool D3D12_GetTimelineSemaphoreValue(
     *out_value = (Uint64)ID3D12Fence_GetCompletedValue(dSem->fence);
     return true;
 }
+
+static const IID D3D_IID_ID3D12QueryHeap = { 0x0d9658ae, 0xed45, 0x469e, { 0xa6, 0x1d, 0x97, 0x0e, 0xc5, 0x83, 0xca, 0xb4 } };
+
+typedef struct D3D12QueryPool {
+    ID3D12QueryHeap *heap;
+    ID3D12Resource *readback;
+    Uint64 *mapped;
+    Uint32 count;
+    Uint64 frequency;
+} D3D12QueryPool;
+
+static FSDL_GPUQueryPool *D3D12_CreateQueryPool(
+    FSDL_GPURenderer *driverData,
+    const FSDL_GPUQueryPoolCreateInfo *createinfo)
+{
+    D3D12Renderer *renderer = (D3D12Renderer *)driverData;
+    if (!renderer || !renderer->device || !renderer->commandQueue || !createinfo || createinfo->count == 0) {
+        return NULL;
+    }
+    if (createinfo->type != FSDL_GPU_QUERYTYPE_TIMESTAMP) {
+        SDL_SetError("Unsupported FSDL_GPUQueryType: %d", (int)createinfo->type);
+        return NULL;
+    }
+
+    UINT64 freq = 0;
+    if (FAILED(ID3D12CommandQueue_GetTimestampFrequency(renderer->commandQueue, &freq)) || freq == 0) {
+        SDL_SetError("D3D12 GetTimestampFrequency failed");
+        return NULL;
+    }
+
+    D3D12_QUERY_HEAP_DESC qdesc;
+    SDL_zero(qdesc);
+    qdesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+    qdesc.Count = createinfo->count;
+
+    ID3D12QueryHeap *heap = NULL;
+    HRESULT hr = ID3D12Device_CreateQueryHeap(renderer->device, &qdesc, D3D_GUID(D3D_IID_ID3D12QueryHeap), (void **)&heap);
+    if (FAILED(hr) || !heap) {
+        SDL_SetError("D3D12 CreateQueryHeap failed: 0x%08lX", (unsigned long)hr);
+        return NULL;
+    }
+
+    D3D12_HEAP_PROPERTIES hp;
+    SDL_zero(hp);
+    hp.Type = D3D12_HEAP_TYPE_READBACK;
+
+    D3D12_RESOURCE_DESC rdesc;
+    SDL_zero(rdesc);
+    rdesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+    rdesc.Width = (UINT64)createinfo->count * sizeof(Uint64);
+    rdesc.Height = 1;
+    rdesc.DepthOrArraySize = 1;
+    rdesc.MipLevels = 1;
+    rdesc.SampleDesc.Count = 1;
+    rdesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+
+    ID3D12Resource *readback = NULL;
+    hr = ID3D12Device_CreateCommittedResource(
+        renderer->device, &hp, D3D12_HEAP_FLAG_NONE, &rdesc,
+        D3D12_RESOURCE_STATE_COPY_DEST, NULL,
+        D3D_GUID(D3D_IID_ID3D12Resource), (void **)&readback);
+    if (FAILED(hr) || !readback) {
+        ID3D12QueryHeap_Release(heap);
+        SDL_SetError("D3D12 CreateCommittedResource(readback) failed: 0x%08lX", (unsigned long)hr);
+        return NULL;
+    }
+
+    void *mapped = NULL;
+    hr = ID3D12Resource_Map(readback, 0, NULL, &mapped);
+    if (FAILED(hr) || !mapped) {
+        ID3D12Resource_Release(readback);
+        ID3D12QueryHeap_Release(heap);
+        SDL_SetError("D3D12 Resource Map(readback) failed: 0x%08lX", (unsigned long)hr);
+        return NULL;
+    }
+    SDL_memset(mapped, 0, (size_t)createinfo->count * sizeof(Uint64));
+
+    D3D12QueryPool *qp = (D3D12QueryPool *)SDL_calloc(1, sizeof(D3D12QueryPool));
+    qp->heap = heap;
+    qp->readback = readback;
+    qp->mapped = (Uint64 *)mapped;
+    qp->count = createinfo->count;
+    qp->frequency = (Uint64)freq;
+    return (FSDL_GPUQueryPool *)qp;
+}
+
+static void D3D12_ReleaseQueryPool(
+    FSDL_GPURenderer *driverData,
+    FSDL_GPUQueryPool *query_pool)
+{
+    (void)driverData;
+    D3D12QueryPool *qp = (D3D12QueryPool *)query_pool;
+    if (!qp) return;
+    if (qp->readback) {
+        ID3D12Resource_Unmap(qp->readback, 0, NULL);
+        ID3D12Resource_Release(qp->readback);
+    }
+    if (qp->heap) {
+        ID3D12QueryHeap_Release(qp->heap);
+    }
+    SDL_free(qp);
+}
+
+static void D3D12_ResetQueryPool(
+    FSDL_GPUCommandBuffer *commandBuffer,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 first_query,
+    Uint32 query_count)
+{
+    (void)commandBuffer;
+    D3D12QueryPool *qp = (D3D12QueryPool *)query_pool;
+    if (!qp || !qp->mapped || first_query + query_count > qp->count) return;
+    SDL_memset(&qp->mapped[first_query], 0, (size_t)query_count * sizeof(Uint64));
+}
+
+static void D3D12_WriteTimestamp(
+    FSDL_GPUCommandBuffer *commandBuffer,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 query_index)
+{
+    D3D12CommandBuffer *cb = (D3D12CommandBuffer *)commandBuffer;
+    D3D12QueryPool *qp = (D3D12QueryPool *)query_pool;
+    if (!cb || !cb->graphicsCommandList || !qp || query_index >= qp->count) return;
+    ID3D12GraphicsCommandList_EndQuery(cb->graphicsCommandList, qp->heap, D3D12_QUERY_TYPE_TIMESTAMP, query_index);
+    ID3D12GraphicsCommandList_ResolveQueryData(
+        cb->graphicsCommandList, qp->heap, D3D12_QUERY_TYPE_TIMESTAMP, query_index, 1,
+        qp->readback, (UINT64)query_index * sizeof(Uint64));
+}
+
+static bool D3D12_GetTimestampQueryResults(
+    FSDL_GPURenderer *driverData,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 first_query,
+    Uint32 query_count,
+    Uint64 *out_timestamps_ns)
+{
+    (void)driverData;
+    D3D12QueryPool *qp = (D3D12QueryPool *)query_pool;
+    if (!qp || !qp->mapped || !out_timestamps_ns || first_query + query_count > qp->count || qp->frequency == 0) {
+        return false;
+    }
+    double scale = 1e9 / (double)qp->frequency;
+    for (Uint32 i = 0; i < query_count; ++i) {
+        Uint64 raw = qp->mapped[first_query + i];
+        if (raw == 0) {
+            return false;
+        }
+        out_timestamps_ns[i] = (Uint64)((double)raw * scale);
+    }
+    return true;
+}

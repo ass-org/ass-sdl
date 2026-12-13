@@ -3923,3 +3923,81 @@ bool FSDL_GetGPUTimelineSemaphoreValue(
     }
     return device->GetTimelineSemaphoreValue(device->driverData, sem, out_value);
 }
+
+FSDL_GPUQueryPool *FSDL_CreateGPUQueryPool(
+    FSDL_GPUDevice *device,
+    const FSDL_GPUQueryPoolCreateInfo *createinfo)
+{
+    CHECK_DEVICE_MAGIC(device, NULL);
+    if (!createinfo || createinfo->count == 0) {
+        SDL_InvalidParamError("createinfo");
+        return NULL;
+    }
+    if (!device->CreateQueryPool) {
+        SDL_SetError("FSDL_CreateGPUQueryPool is not supported on this backend/device");
+        return NULL;
+    }
+    return device->CreateQueryPool(device->driverData, createinfo);
+}
+
+void FSDL_ReleaseGPUQueryPool(
+    FSDL_GPUDevice *device,
+    FSDL_GPUQueryPool *query_pool)
+{
+    CHECK_DEVICE_MAGIC(device,);
+    if (!query_pool || !device->ReleaseQueryPool) {
+        return;
+    }
+    device->ReleaseQueryPool(device->driverData, query_pool);
+}
+
+void FSDL_ResetGPUQueryPool(
+    FSDL_GPUCommandBuffer *command_buffer,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 first_query,
+    Uint32 query_count)
+{
+    if (!command_buffer || !query_pool || query_count == 0) {
+        return;
+    }
+    FSDL_GPUDevice *device = ((CommandBufferCommonHeader *)command_buffer)->device;
+    CHECK_DEVICE_MAGIC(device,);
+    if (!device->ResetQueryPool) {
+        return;
+    }
+    device->ResetQueryPool(command_buffer, query_pool, first_query, query_count);
+}
+
+void FSDL_WriteGPUTimestamp(
+    FSDL_GPUCommandBuffer *command_buffer,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 query_index)
+{
+    if (!command_buffer || !query_pool) {
+        return;
+    }
+    FSDL_GPUDevice *device = ((CommandBufferCommonHeader *)command_buffer)->device;
+    CHECK_DEVICE_MAGIC(device,);
+    if (!device->WriteTimestamp) {
+        return;
+    }
+    device->WriteTimestamp(command_buffer, query_pool, query_index);
+}
+
+bool FSDL_GetGPUTimestampQueryResults(
+    FSDL_GPUDevice *device,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 first_query,
+    Uint32 query_count,
+    Uint64 *out_timestamps_ns)
+{
+    CHECK_DEVICE_MAGIC(device, false);
+    if (!query_pool || query_count == 0 || !out_timestamps_ns) {
+        SDL_InvalidParamError("query_pool/out_timestamps_ns");
+        return false;
+    }
+    if (!device->GetTimestampQueryResults) {
+        return false;
+    }
+    return device->GetTimestampQueryResults(device->driverData, query_pool, first_query, query_count, out_timestamps_ns);
+}

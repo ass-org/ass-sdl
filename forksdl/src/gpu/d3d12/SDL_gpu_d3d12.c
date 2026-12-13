@@ -9715,6 +9715,11 @@ static FSDL_GPUDevice *D3D12_CreateDevice(bool debugMode, bool preferLowPower, S
     result->AddCommandBufferWaitSemaphore = D3D12_AddCommandBufferWaitSemaphore;
     result->AddCommandBufferSignalSemaphore = D3D12_AddCommandBufferSignalSemaphore;
     result->GetTimelineSemaphoreValue = D3D12_GetTimelineSemaphoreValue;
+    result->CreateQueryPool = D3D12_CreateQueryPool;
+    result->ReleaseQueryPool = D3D12_ReleaseQueryPool;
+    result->ResetQueryPool = D3D12_ResetQueryPool;
+    result->WriteTimestamp = D3D12_WriteTimestamp;
+    result->GetTimestampQueryResults = D3D12_GetTimestampQueryResults;
     result->driverData = (FSDL_GPURenderer *)renderer;
     result->shader_formats = shaderFormats;
     result->debug_mode = debugMode;

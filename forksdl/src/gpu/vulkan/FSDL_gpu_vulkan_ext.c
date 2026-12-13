@@ -727,3 +727,126 @@ static bool VULKAN_GetTimelineSemaphoreValue(
     return true;
 }
 
+typedef struct VulkanQueryPool {
+    VkQueryPool pool;
+    Uint32 count;
+    double timestamp_period_ns;
+} VulkanQueryPool;
+
+static FSDL_GPUQueryPool *VULKAN_CreateQueryPool(
+    FSDL_GPURenderer *driverData,
+    const FSDL_GPUQueryPoolCreateInfo *createinfo)
+{
+    VulkanRenderer *renderer = (VulkanRenderer *)driverData;
+    if (!renderer || !createinfo || createinfo->count == 0) {
+        return NULL;
+    }
+    if (createinfo->type != FSDL_GPU_QUERYTYPE_TIMESTAMP) {
+        SDL_SetError("Unsupported FSDL_GPUQueryType: %d", (int)createinfo->type);
+        return NULL;
+    }
+    float period = renderer->physicalDeviceProperties.properties.limits.timestampPeriod;
+    if (period <= 0.0f) {
+        SDL_SetError("Vulkan device reports timestampPeriod <= 0");
+        return NULL;
+    }
+
+    VkQueryPoolCreateInfo info;
+    SDL_zero(info);
+    info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+    info.queryCount = createinfo->count;
+
+    VkQueryPool vkPool = VK_NULL_HANDLE;
+    VkResult res = renderer->vkCreateQueryPool(renderer->logicalDevice, &info, NULL, &vkPool);
+    if (res != VK_SUCCESS) {
+        CHECK_VULKAN_ERROR_AND_RETURN(res, vkCreateQueryPool, NULL);
+    }
+
+    VulkanQueryPool *qp = (VulkanQueryPool *)SDL_calloc(1, sizeof(VulkanQueryPool));
+    if (!qp) {
+        renderer->vkDestroyQueryPool(renderer->logicalDevice, vkPool, NULL);
+        return NULL;
+    }
+    qp->pool = vkPool;
+    qp->count = createinfo->count;
+    qp->timestamp_period_ns = (double)period;
+    return (FSDL_GPUQueryPool *)qp;
+}
+
+static void VULKAN_ReleaseQueryPool(
+    FSDL_GPURenderer *driverData,
+    FSDL_GPUQueryPool *query_pool)
+{
+    VulkanRenderer *renderer = (VulkanRenderer *)driverData;
+    VulkanQueryPool *qp = (VulkanQueryPool *)query_pool;
+    if (!renderer || !qp) {
+        return;
+    }
+    if (qp->pool != VK_NULL_HANDLE) {
+        renderer->vkDestroyQueryPool(renderer->logicalDevice, qp->pool, NULL);
+    }
+    SDL_free(qp);
+}
+
+static void VULKAN_ResetQueryPool(
+    FSDL_GPUCommandBuffer *commandBuffer,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 first_query,
+    Uint32 query_count)
+{
+    VulkanCommandBuffer *cb = (VulkanCommandBuffer *)commandBuffer;
+    VulkanQueryPool *qp = (VulkanQueryPool *)query_pool;
+    if (!cb || !qp || first_query + query_count > qp->count) {
+        return;
+    }
+    cb->renderer->vkCmdResetQueryPool(cb->commandBuffer, qp->pool, first_query, query_count);
+}
+
+static void VULKAN_WriteTimestamp(
+    FSDL_GPUCommandBuffer *commandBuffer,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 query_index)
+{
+    VulkanCommandBuffer *cb = (VulkanCommandBuffer *)commandBuffer;
+    VulkanQueryPool *qp = (VulkanQueryPool *)query_pool;
+    if (!cb || !qp || query_index >= qp->count) {
+        return;
+    }
+    cb->renderer->vkCmdWriteTimestamp(cb->commandBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, qp->pool, query_index);
+}
+
+static bool VULKAN_GetTimestampQueryResults(
+    FSDL_GPURenderer *driverData,
+    FSDL_GPUQueryPool *query_pool,
+    Uint32 first_query,
+    Uint32 query_count,
+    Uint64 *out_timestamps_ns)
+{
+    VulkanRenderer *renderer = (VulkanRenderer *)driverData;
+    VulkanQueryPool *qp = (VulkanQueryPool *)query_pool;
+    if (!renderer || !qp || !out_timestamps_ns || first_query + query_count > qp->count) {
+        return false;
+    }
+    VkResult res = renderer->vkGetQueryPoolResults(
+        renderer->logicalDevice,
+        qp->pool,
+        first_query,
+        query_count,
+        (size_t)query_count * sizeof(Uint64),
+        out_timestamps_ns,
+        sizeof(Uint64),
+        VK_QUERY_RESULT_64_BIT);
+    if (res == VK_NOT_READY) {
+        return false;
+    }
+    if (res != VK_SUCCESS) {
+        return false;
+    }
+    double period = qp->timestamp_period_ns;
+    for (Uint32 i = 0; i < query_count; ++i) {
+        out_timestamps_ns[i] = (Uint64)((double)out_timestamps_ns[i] * period);
+    }
+    return true;
+}
+

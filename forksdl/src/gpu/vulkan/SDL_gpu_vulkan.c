@@ -13013,6 +13013,12 @@ static FSDL_GPUDevice *VULKAN_CreateDevice(bool debugMode, bool preferLowPower, 
         result->GetTimelineSemaphoreValue = VULKAN_GetTimelineSemaphoreValue;
     }
 
+    result->CreateQueryPool = VULKAN_CreateQueryPool;
+    result->ReleaseQueryPool = VULKAN_ReleaseQueryPool;
+    result->ResetQueryPool = VULKAN_ResetQueryPool;
+    result->WriteTimestamp = VULKAN_WriteTimestamp;
+    result->GetTimestampQueryResults = VULKAN_GetTimestampQueryResults;
+
     result->driverData = (FSDL_GPURenderer *)renderer;
     result->shader_formats = FSDL_GPU_SHADERFORMAT_SPIRV;
 

@@ -23,12 +23,12 @@
 
 static int g_failures = 0;
 
-#define CHECK(expr)                                                                         \
-    do {                                                                                    \
-        if (!(expr)) {                                                                      \
-            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr);                 \
-            g_failures++;                                                                   \
-        }                                                                                   \
+#define CHECK(expr)                                                                                                                                            \
+    do {                                                                                                                                                       \
+        if (!(expr)) {                                                                                                                                         \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr);                                                                                    \
+            g_failures++;                                                                                                                                      \
+        }                                                                                                                                                      \
     } while (0)
 
 static void test_pure_cpu_contract(void)
@@ -36,7 +36,7 @@ static void test_pure_cpu_contract(void)
     int num_drivers = FSDL_GetNumGPUDrivers();
     CHECK(num_drivers >= 1);
     for (int i = 0; i < num_drivers; ++i) {
-        const char* drv = FSDL_GetGPUDriver(i);
+        const char *drv = FSDL_GetGPUDriver(i);
         CHECK(drv != NULL && drv[0] != '\0');
     }
     CHECK(FSDL_GetGPUDriver(-1) == NULL);
@@ -88,25 +88,23 @@ static void test_gpu_or_software_backend(void)
     SDL_SetBooleanProperty(props, FSDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
     SDL_SetBooleanProperty(props, FSDL_PROP_GPU_DEVICE_CREATE_EXTERNAL_SHARING_BOOLEAN, true);
 
-    FSDL_GPUDevice* dev = FSDL_CreateGPUDeviceWithProperties(props);
+    FSDL_GPUDevice *dev = FSDL_CreateGPUDeviceWithProperties(props);
     if (!dev) {
         SDL_SetBooleanProperty(props, FSDL_PROP_GPU_DEVICE_CREATE_EXTERNAL_SHARING_BOOLEAN, false);
         dev = FSDL_CreateGPUDeviceWithProperties(props);
     }
     SDL_DestroyProperties(props);
     if (!dev) {
-        printf("[forksdl_tests] No hardware or software GPU driver available (%s); skipping device tests.\n",
-               SDL_GetError());
+        printf("[forksdl_tests] No hardware or software GPU driver available (%s); skipping device tests.\n", SDL_GetError());
         SDL_Quit();
         return;
     }
 
-    const char* drv = FSDL_GetGPUDeviceDriver(dev);
+    const char *drv = FSDL_GetGPUDeviceDriver(dev);
     CHECK(drv != NULL && drv[0] != '\0');
     SDL_PropertiesID dev_props = FSDL_GetGPUDeviceProperties(dev);
-    const char* dev_name = dev_props ? SDL_GetStringProperty(dev_props, FSDL_PROP_GPU_DEVICE_NAME_STRING, NULL) : NULL;
-    printf("[forksdl_tests] Active GPU driver: %s (device: %s)\n",
-           drv ? drv : "(null)", dev_name ? dev_name : "(unknown)");
+    const char *dev_name = dev_props ? SDL_GetStringProperty(dev_props, FSDL_PROP_GPU_DEVICE_NAME_STRING, NULL) : NULL;
+    printf("[forksdl_tests] Active GPU driver: %s (device: %s)\n", drv ? drv : "(null)", dev_name ? dev_name : "(unknown)");
 
     /* Texture upload -> GPU copy -> download pixel-perfect roundtrip */
     const Uint32 W = 32u;
@@ -115,27 +113,27 @@ static void test_gpu_or_software_backend(void)
 
     FSDL_GPUTextureCreateInfo tci;
     SDL_memset(&tci, 0, sizeof(tci));
-    tci.type                 = FSDL_GPU_TEXTURETYPE_2D;
-    tci.format               = FSDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    tci.usage                = FSDL_GPU_TEXTUREUSAGE_SAMPLER | FSDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
-    tci.width                = W;
-    tci.height               = H;
+    tci.type = FSDL_GPU_TEXTURETYPE_2D;
+    tci.format = FSDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    tci.usage = FSDL_GPU_TEXTUREUSAGE_SAMPLER | FSDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+    tci.width = W;
+    tci.height = H;
     tci.layer_count_or_depth = 1u;
-    tci.num_levels           = 1u;
-    tci.sample_count         = FSDL_GPU_SAMPLECOUNT_1;
+    tci.num_levels = 1u;
+    tci.sample_count = FSDL_GPU_SAMPLECOUNT_1;
 
-    FSDL_GPUTexture* tex = FSDL_CreateGPUTexture(dev, &tci);
+    FSDL_GPUTexture *tex = FSDL_CreateGPUTexture(dev, &tci);
     CHECK(tex != NULL);
 
-    FSDL_GPUTransferBufferCreateInfo up_ci = { FSDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, BYTES, 0 };
-    FSDL_GPUTransferBufferCreateInfo dn_ci = { FSDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, BYTES, 0 };
-    FSDL_GPUTransferBuffer* up_buf = FSDL_CreateGPUTransferBuffer(dev, &up_ci);
-    FSDL_GPUTransferBuffer* dn_buf = FSDL_CreateGPUTransferBuffer(dev, &dn_ci);
+    FSDL_GPUTransferBufferCreateInfo up_ci = {FSDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, BYTES, 0};
+    FSDL_GPUTransferBufferCreateInfo dn_ci = {FSDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, BYTES, 0};
+    FSDL_GPUTransferBuffer *up_buf = FSDL_CreateGPUTransferBuffer(dev, &up_ci);
+    FSDL_GPUTransferBuffer *dn_buf = FSDL_CreateGPUTransferBuffer(dev, &dn_ci);
     CHECK(up_buf != NULL);
     CHECK(dn_buf != NULL);
 
     if (tex && up_buf && dn_buf) {
-        Uint8* mapped_up = (Uint8*)FSDL_MapGPUTransferBuffer(dev, up_buf, false);
+        Uint8 *mapped_up = (Uint8 *)FSDL_MapGPUTransferBuffer(dev, up_buf, false);
         CHECK(mapped_up != NULL);
         if (mapped_up) {
             for (Uint32 i = 0u; i < W * H; ++i) {
@@ -147,32 +145,32 @@ static void test_gpu_or_software_backend(void)
             FSDL_UnmapGPUTransferBuffer(dev, up_buf);
         }
 
-        FSDL_GPUCommandBuffer* cmd = FSDL_AcquireGPUCommandBuffer(dev);
+        FSDL_GPUCommandBuffer *cmd = FSDL_AcquireGPUCommandBuffer(dev);
         CHECK(cmd != NULL);
         if (cmd) {
-            FSDL_GPUCopyPass* cp = FSDL_BeginGPUCopyPass(cmd);
+            FSDL_GPUCopyPass *cp = FSDL_BeginGPUCopyPass(cmd);
             CHECK(cp != NULL);
             if (cp) {
                 FSDL_GPUTextureTransferInfo src_info;
                 SDL_memset(&src_info, 0, sizeof(src_info));
                 src_info.transfer_buffer = up_buf;
-                src_info.pixels_per_row  = W;
-                src_info.rows_per_layer  = H;
+                src_info.pixels_per_row = W;
+                src_info.rows_per_layer = H;
 
                 FSDL_GPUTextureRegion dst_reg;
                 SDL_memset(&dst_reg, 0, sizeof(dst_reg));
                 dst_reg.texture = tex;
-                dst_reg.w       = W;
-                dst_reg.h       = H;
-                dst_reg.d       = 1u;
+                dst_reg.w = W;
+                dst_reg.h = H;
+                dst_reg.d = 1u;
 
                 FSDL_UploadToGPUTexture(cp, &src_info, &dst_reg, false);
 
                 FSDL_GPUTextureTransferInfo dst_info;
                 SDL_memset(&dst_info, 0, sizeof(dst_info));
                 dst_info.transfer_buffer = dn_buf;
-                dst_info.pixels_per_row  = W;
-                dst_info.rows_per_layer  = H;
+                dst_info.pixels_per_row = W;
+                dst_info.rows_per_layer = H;
 
                 FSDL_DownloadFromGPUTexture(cp, &dst_reg, &dst_info);
                 FSDL_EndGPUCopyPass(cp);
@@ -181,14 +179,12 @@ static void test_gpu_or_software_backend(void)
             CHECK(FSDL_WaitForGPUIdle(dev));
         }
 
-        const Uint8* mapped_dn = (const Uint8*)FSDL_MapGPUTransferBuffer(dev, dn_buf, false);
+        const Uint8 *mapped_dn = (const Uint8 *)FSDL_MapGPUTransferBuffer(dev, dn_buf, false);
         CHECK(mapped_dn != NULL);
         if (mapped_dn) {
-            CHECK(mapped_dn[0] == 0x11u && mapped_dn[1] == 0x22u &&
-                  mapped_dn[2] == 0x33u && mapped_dn[3] == 0xFFu);
+            CHECK(mapped_dn[0] == 0x11u && mapped_dn[1] == 0x22u && mapped_dn[2] == 0x33u && mapped_dn[3] == 0xFFu);
             Uint32 last = (W * H - 1u) * 4u;
-            CHECK(mapped_dn[last + 0u] == 0x11u && mapped_dn[last + 1u] == 0x22u &&
-                  mapped_dn[last + 2u] == 0x33u && mapped_dn[last + 3u] == 0xFFu);
+            CHECK(mapped_dn[last + 0u] == 0x11u && mapped_dn[last + 1u] == 0x22u && mapped_dn[last + 2u] == 0x33u && mapped_dn[last + 3u] == 0xFFu);
             FSDL_UnmapGPUTransferBuffer(dev, dn_buf);
         }
     }
@@ -198,13 +194,13 @@ static void test_gpu_or_software_backend(void)
     if (tex) FSDL_ReleaseGPUTexture(dev, tex);
 
     /* Timeline semaphore extension roundtrip (when supported by active driver) */
-    FSDL_GPUTimelineSemaphore* sem = FSDL_CreateGPUTimelineSemaphore(dev, 42ULL);
+    FSDL_GPUTimelineSemaphore *sem = FSDL_CreateGPUTimelineSemaphore(dev, 42ULL);
     if (sem) {
         Uint64 val = 0ULL;
         CHECK(FSDL_GetGPUTimelineSemaphoreValue(dev, sem, &val));
         CHECK(val == 42ULL);
 
-        FSDL_GPUCommandBuffer* cmd = FSDL_AcquireGPUCommandBuffer(dev);
+        FSDL_GPUCommandBuffer *cmd = FSDL_AcquireGPUCommandBuffer(dev);
         CHECK(cmd != NULL);
         if (cmd) {
             CHECK(FSDL_AddGPUCommandBufferSignalSemaphore(cmd, sem, 43ULL));
@@ -216,11 +212,33 @@ static void test_gpu_or_software_backend(void)
         FSDL_DestroyGPUTimelineSemaphore(dev, sem);
     }
 
+    /* GPU timestamp query pool roundtrip (when supported by active driver) */
+    FSDL_GPUQueryPoolCreateInfo qp_info;
+    SDL_zero(qp_info);
+    qp_info.type = FSDL_GPU_QUERYTYPE_TIMESTAMP;
+    qp_info.count = 4;
+    FSDL_GPUQueryPool *qp = FSDL_CreateGPUQueryPool(dev, &qp_info);
+    if (qp) {
+        FSDL_GPUCommandBuffer *cmd = FSDL_AcquireGPUCommandBuffer(dev);
+        CHECK(cmd != NULL);
+        if (cmd) {
+            FSDL_ResetGPUQueryPool(cmd, qp, 0, 4);
+            FSDL_WriteGPUTimestamp(cmd, qp, 0);
+            FSDL_WriteGPUTimestamp(cmd, qp, 1);
+            CHECK(FSDL_SubmitGPUCommandBuffer(cmd));
+            CHECK(FSDL_WaitForGPUIdle(dev));
+        }
+        Uint64 ts[2] = {0, 0};
+        CHECK(FSDL_GetGPUTimestampQueryResults(dev, qp, 0, 2, ts));
+        CHECK(ts[1] >= ts[0]);
+        FSDL_ReleaseGPUQueryPool(dev, qp);
+    }
+
     FSDL_DestroyGPUDevice(dev);
     SDL_Quit();
 }
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     bool run_cpu = true;
     bool run_gpu = true;

@@ -1,0 +1,7 @@
+# Project-specific file classification patterns (merged with ass/meta/files.toml).
+
+[classes]
+third_party = [
+    "forksdl/**",
+    "!forksdl/**/*_ext.*",
+]

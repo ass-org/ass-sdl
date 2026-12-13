@@ -1146,6 +1146,29 @@ struct FSDL_GPUDevice
         FSDL_GPUTimelineSemaphore *sem,
         Uint64 *out_value);
 
+    // forksdl: GPU Timestamp Queries (aligned with SDL #11696)
+    FSDL_GPUQueryPool *(*CreateQueryPool)(
+        FSDL_GPURenderer *driverData,
+        const FSDL_GPUQueryPoolCreateInfo *createinfo);
+    void (*ReleaseQueryPool)(
+        FSDL_GPURenderer *driverData,
+        FSDL_GPUQueryPool *query_pool);
+    void (*ResetQueryPool)(
+        FSDL_GPUCommandBuffer *commandBuffer,
+        FSDL_GPUQueryPool *query_pool,
+        Uint32 first_query,
+        Uint32 query_count);
+    void (*WriteTimestamp)(
+        FSDL_GPUCommandBuffer *commandBuffer,
+        FSDL_GPUQueryPool *query_pool,
+        Uint32 query_index);
+    bool (*GetTimestampQueryResults)(
+        FSDL_GPURenderer *driverData,
+        FSDL_GPUQueryPool *query_pool,
+        Uint32 first_query,
+        Uint32 query_count,
+        Uint64 *out_timestamps_ns);
+
     // Opaque pointer for the Driver
     FSDL_GPURenderer *driverData;
 

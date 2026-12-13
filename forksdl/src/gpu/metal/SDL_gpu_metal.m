@@ -4683,6 +4683,11 @@ static FSDL_GPUDevice *METAL_CreateDevice(bool debugMode, bool preferLowPower, S
         result->AddCommandBufferWaitSemaphore = METAL_AddCommandBufferWaitSemaphore;
         result->AddCommandBufferSignalSemaphore = METAL_AddCommandBufferSignalSemaphore;
         result->GetTimelineSemaphoreValue = METAL_GetTimelineSemaphoreValue;
+        result->CreateQueryPool = METAL_CreateQueryPool;
+        result->ReleaseQueryPool = METAL_ReleaseQueryPool;
+        result->ResetQueryPool = METAL_ResetQueryPool;
+        result->WriteTimestamp = METAL_WriteTimestamp;
+        result->GetTimestampQueryResults = METAL_GetTimestampQueryResults;
         result->driverData = (FSDL_GPURenderer *)renderer;
         result->shader_formats = FSDL_GPU_SHADERFORMAT_MSL | FSDL_GPU_SHADERFORMAT_METALLIB;
         renderer->sdlGPUDevice = result;

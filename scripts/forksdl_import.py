@@ -143,13 +143,13 @@ def main() -> int:
     ensure_hashtable_decls(src, dest / "src" / "SDL_hashtable.h")
     (dest / "UPSTREAM").write_text(f"{src.name}\n", encoding="utf-8")
     print(
-        "\nNOTE: Re-apply forksdl extension hooks in:\n"
-        "  - src/gpu/SDL_sysgpu.h\n"
-        "  - src/gpu/SDL_gpu.c\n"
-        "  - src/gpu/vulkan/SDL_gpu_vulkan.c (#include \"FSDL_gpu_vulkan_ext.c\" + hooks)\n"
-        "  - src/gpu/vulkan/SDL_gpu_vulkan_vkfuncs.h\n"
-        "  - src/gpu/d3d12/SDL_gpu_d3d12.c (#include \"FSDL_gpu_d3d12_ext.c\" + hooks)\n"
-        "  - src/gpu/metal/SDL_gpu_metal.m (#include \"FSDL_gpu_metal_ext.m\" + hooks)"
+        "\nNOTE: Re-apply forksdl extension hooks (external memory, timeline semaphores, GPU timestamp queries) in:\n"
+        "  - src/gpu/SDL_sysgpu.h (vtable entries)\n"
+        "  - src/gpu/SDL_gpu.c (FSDL_* dispatch wrappers)\n"
+        "  - src/gpu/vulkan/SDL_gpu_vulkan.c (#include \"FSDL_gpu_vulkan_ext.c\" + vtable hooks)\n"
+        "  - src/gpu/vulkan/SDL_gpu_vulkan_vkfuncs.h (vk*QueryPool / vkCmdWriteTimestamp / vkGetQueryPoolResults)\n"
+        "  - src/gpu/d3d12/SDL_gpu_d3d12.c (#include \"FSDL_gpu_d3d12_ext.c\" + vtable hooks)\n"
+        "  - src/gpu/metal/SDL_gpu_metal.m (#include \"FSDL_gpu_metal_ext.m\" + vtable hooks)"
     )
     return 0
 

@@ -24,15 +24,10 @@ import tomllib
 import zipfile
 from pathlib import Path
 
-from manage_lib.build_helpers import find_cmake, get_project_install_dir, require_tools
-from manage_lib.utils import download_file, extract_archive, run_cmd
+from manage_lib.builders.build_helpers import find_cmake, get_project_install_dir, require_tools
+from manage_lib.core.utils import download_file, extract_archive, run_cmd
 
 logger = logging.getLogger(__name__)
-
-
-def _load_sdl_cfg(proj_dir: Path) -> dict:
-    with (proj_dir / "meta" / "sdl.toml").open("rb") as f:
-        return tomllib.load(f)["sdl3"]
 
 
 def _stage_dir(context, proj_dir: Path) -> Path:
@@ -63,9 +58,6 @@ def _build_forksdl(context, proj_dir: Path, stage: Path) -> None:
     fork_src = proj_dir / "forksdl"
     if not (fork_src / "CMakeLists.txt").is_file():
         return
-    if any(stage.rglob("forksdl.pc")):
-        logger.info(f"[sdl] forksdl already built in {stage}")
-        return
 
     plat = context.host.sys_platform
     bld_dir = stage.parent / "forksdl-build"
@@ -76,18 +68,23 @@ def _build_forksdl(context, proj_dir: Path, stage: Path) -> None:
         env["PKG_CONFIG_PATH"] = os.pathsep.join([*pc_dirs, *([prev] if prev else [])])
 
     cmake_bin = find_cmake() or "cmake"
-    cfg_cmd = [
-        cmake_bin,
-        "-S", str(fork_src),
-        "-B", str(bld_dir),
-        f"-DCMAKE_INSTALL_PREFIX={stage}",
-        f"-DCMAKE_PREFIX_PATH={stage}",
-    ]
-    if plat == "win32":
-        cfg_cmd += ["-DCMAKE_INSTALL_LIBDIR=lib/x64", "-DCMAKE_INSTALL_BINDIR=lib/x64"]
-    else:
-        cfg_cmd.append("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
-    run_cmd(proj_dir, cfg_cmd, env=env)
+    if not (bld_dir / "CMakeCache.txt").is_file():
+        cfg_cmd = [
+            cmake_bin,
+            "-S", str(fork_src),
+            "-B", str(bld_dir),
+            f"-DCMAKE_INSTALL_PREFIX={stage}",
+            f"-DCMAKE_PREFIX_PATH={stage}",
+        ]
+        if plat == "win32":
+            cfg_cmd += ["-DCMAKE_INSTALL_LIBDIR=lib/x64", "-DCMAKE_INSTALL_BINDIR=lib/x64"]
+        else:
+            cfg_cmd.append("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
+            fp_flag = "-fno-omit-frame-pointer -mno-omit-leaf-frame-pointer" if (plat != "darwin" and context.host.arch == "x64") else "-fno-omit-frame-pointer"
+            cfg_cmd.append(f"-DCMAKE_C_FLAGS={fp_flag}")
+            if plat == "darwin":
+                cfg_cmd.append("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64")
+        run_cmd(proj_dir, cfg_cmd, env=env)
     build_cmd = [cmake_bin, "--build", str(bld_dir), "--parallel"]
     if plat == "win32":
         build_cmd += ["--config", "RelWithDebInfo"]
@@ -234,6 +231,8 @@ def do_test(context, proj, proj_dir: Path) -> None:
     cmd = [ctest_bin, "--test-dir", str(bld_dir), "--output-on-failure"]
     if getattr(context.options, "without_gpu", False):
         cmd += ["-LE", "gpu"]
+    if getattr(context.options, "stress", False):
+        cmd += ["-L", "stress"]
     env = os.environ.copy()
     if context.host.sys_platform == "win32":
         cmd += ["-C", "RelWithDebInfo"]
@@ -251,4 +250,6 @@ def do_install(context, proj, proj_dir: Path) -> None:
     if inst_dir.exists():
         shutil.rmtree(inst_dir)
     shutil.copytree(stage, inst_dir, symlinks=True)
+    if (proj_dir / "forksdl" / "LICENSE.txt").is_file():
+        shutil.copy2(proj_dir / "forksdl" / "LICENSE.txt", inst_dir / "LICENSE")
     logger.info(f"[sdl] Installed {stage} -> {inst_dir}")
