@@ -14,7 +14,10 @@
 # Copyright 2026 ludolpif <ludolpif@ass-project.org> and ASS contributors.
 
 cmake_minimum_required(VERSION 3.20)
-project(forksdl VERSION 0.5.0 LANGUAGES C)
+
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" PROJECT_VER)
+string(STRIP "${PROJECT_VER}" PROJECT_VER)
+project(forksdl VERSION ${PROJECT_VER} LANGUAGES C)
 
 if(APPLE)
     enable_language(OBJC)
