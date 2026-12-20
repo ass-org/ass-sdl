@@ -152,7 +152,7 @@ def do_setup(context, proj, proj_dir: Path) -> None:
         download_file(cfg["darwin_url"], dl_dir / f"SDL3-{cfg['version']}.dmg", sha256=cfg.get("darwin_sha256", ""))
 
 
-def do_build(context, proj, proj_dir: Path) -> None:
+def do_make(context, proj, proj_dir: Path) -> None:
     stage = _stage_dir(context, proj_dir)
     plat = context.host.sys_platform
 
@@ -226,6 +226,6 @@ def do_install(context, proj, proj_dir: Path) -> None:
     if inst_dir.exists():
         shutil.rmtree(inst_dir)
     shutil.copytree(stage, inst_dir, symlinks=True)
-    if (proj_dir / "forksdl" / "LICENSE.txt").is_file():
+    if not (inst_dir / "LICENSE.txt").is_file() and (proj_dir / "forksdl" / "LICENSE.txt").is_file():
         shutil.copy2(proj_dir / "forksdl" / "LICENSE.txt", inst_dir / "LICENSE")
     logger.info(f"[sdl] Installed {stage} -> {inst_dir}")
