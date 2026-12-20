@@ -78,7 +78,12 @@ EXTRA = [
     ('#include "../../core/windows/SDL_windows.h"', '/* #include "../../core/windows/SDL_windows.h" (provided by FSDL_ext.h) */'),
     (
         '#include "../../video/directx/SDL_d3d12.h"',
-        "#ifndef COBJMACROS\n#define COBJMACROS\n#endif\n#ifndef WIN32_LEAN_AND_MEAN\n#define WIN32_LEAN_AND_MEAN\n#endif\n#include <windows.h>\n#include <d3d12.h>\n#include <dxgi1_6.h>\n#include <dxgidebug.h>",
+        "#ifndef COBJMACROS\n#define COBJMACROS\n#endif",
+        "#ifndef WIN32_LEAN_AND_MEAN\n#define WIN32_LEAN_AND_MEAN\n#endif",
+        "#include <windows.h>",
+        "#include <d3d12.h>",
+        "#include <dxgi1_6.h>",
+        "#include <dxgidebug.h>",
     ),
     ('#include "../../video/khronos/vulkan/vulkan.h"', "#include <vulkan/vulkan.h>"),
     ("SDL_GetVideoDevice()", "FSDL_GetVideoDevice()"),
