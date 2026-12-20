@@ -36,27 +36,31 @@ jobs:
 
       - name: doctor
         working-directory: ass
-        run: python3 ./manage.py doctor "$PROJECT" --dist=portable
+        run: python3 ./manage.py doctor "$PROJECT"
 
       - name: setup
         working-directory: ass
-        run: python3 ./manage.py setup "$PROJECT" --dist=portable
+        run: python3 ./manage.py setup "$PROJECT"
+
+      - name: version
+        working-directory: ass
+        run: python3 ./manage.py version "$PROJECT"
 
       - name: build
         working-directory: ass
-        run: python3 ./manage.py build "$PROJECT" --dist=portable
+        run: python3 ./manage.py build "$PROJECT"
 
       - name: test
         working-directory: ass
-        run: python3 ./manage.py test "$PROJECT" --dist=portable --without-gpu
+        run: python3 ./manage.py test "$PROJECT" --without-gpu
 
       - name: install
         working-directory: ass
-        run: python3 ./manage.py install "$PROJECT" --dist=portable
+        run: python3 ./manage.py install "$PROJECT"
 
       - name: bundle
         working-directory: ass
-        run: python3 ./manage.py bundle "$PROJECT" --dist=portable | grep "^ARTIFACT=" >> "$GITHUB_ENV"
+        run: python3 ./manage.py bundle "$PROJECT" | grep "^ARTIFACT=" >> "$GITHUB_ENV"
 
       - name: upload artifact
         uses: actions/upload-artifact@v7
