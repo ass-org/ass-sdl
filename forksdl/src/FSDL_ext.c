@@ -116,10 +116,13 @@ static bool FSDL_CreateX11Surface(
         const char *lib_name = SDL_GetHint("SDL_X11_XCB_LIBRARY");
         SDL_SharedObject *x11_xcb = NULL;
         if (lib_name && *lib_name) {
+            /* ASS_SBOM_DYNLIB(ignore) */
             x11_xcb = SDL_LoadObject(lib_name);
         } else {
+            /* ASS_SBOM_DYNLIB(os=linux, lib="libX11-xcb.so", ver="1|unversioned", reason="X11/XCB Vulkan surface") */
             x11_xcb = SDL_LoadObject("libX11-xcb.so.1");
             if (!x11_xcb) {
+                /* ASS_SBOM_DYNLIB(ignore) */
                 x11_xcb = SDL_LoadObject("libX11-xcb.so");
             }
         }
