@@ -20,7 +20,7 @@ if(APPLE)
     enable_language(OBJC)
 endif()
 
-option(FORKSDL_SHARED "Build forksdl as a shared library instead of PIC static library" OFF)
+option(FORKSDL_SHARED "Build forksdl as a shared library instead of PIC static library" ON)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -30,7 +30,7 @@ set(CMAKE_C_VISIBILITY_PRESET hidden)
 # Locate SDL3 (staged ass-sdl framework/prefix, CMake config, or pkg-config)
 if(APPLE)
     find_library(SDL3_FRAMEWORK SDL3
-        PATHS "${CMAKE_INSTALL_PREFIX}" "/Library/Frameworks"
+        PATHS "${CMAKE_INSTALL_PREFIX}"
         NO_DEFAULT_PATH
     )
     if(NOT SDL3_FRAMEWORK)
@@ -77,6 +77,7 @@ elseif(APPLE)
         list(APPEND FORKSDL_SOURCES "${METAL_BLIT_H}")
     endif()
     list(APPEND FORKSDL_SOURCES src/gpu/metal/SDL_gpu_metal.m)
+    set_source_files_properties(src/gpu/metal/SDL_gpu_metal.m PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 elseif(WIN32)
     set(D3D12_BLIT_H "${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/d3d12/D3D12_Blit.h")
     if(NOT EXISTS "${D3D12_BLIT_H}")
@@ -156,4 +157,9 @@ if(BUILD_TESTING)
     add_test(NAME forksdl_tests_cpu COMMAND forksdl_tests --cpu)
     add_test(NAME forksdl_tests_gpu COMMAND forksdl_tests --gpu)
     set_tests_properties(forksdl_tests_gpu PROPERTIES LABELS "gpu")
+
+    add_executable(forksdl_tests_stress tests/test_forksdl_stress.c)
+    target_link_libraries(forksdl_tests_stress PRIVATE forksdl)
+    add_test(NAME forksdl_tests_stress COMMAND forksdl_tests_stress)
+    set_tests_properties(forksdl_tests_stress PROPERTIES LABELS "stress")
 endif()
