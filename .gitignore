@@ -1,10 +1,11 @@
 /build-lin/
 /build-mac/
+/build-steamrt4/
 /build-win/
 /forksdl/src/gpu/d3d12/D3D12_Blit.h
 /forksdl/src/gpu/metal/Metal_Blit.h
-/VERSION
 /meta/version.h
+/VERSION
 __pycache__/
 *.swp
 *~
