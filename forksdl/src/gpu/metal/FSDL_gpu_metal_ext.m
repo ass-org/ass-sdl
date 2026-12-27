@@ -57,7 +57,8 @@ static FSDL_GPUTexture *METAL_CreateExportableTexture(
             (id)kIOSurfaceBytesPerElement: @(bpp),
             (id)kIOSurfaceBytesPerRow: @(bytesPerRow),
             (id)kIOSurfaceAllocSize: @(bytesPerRow * createinfo->height),
-            (id)kIOSurfacePixelFormat: @(cvPixelFormat)
+            (id)kIOSurfacePixelFormat: @(cvPixelFormat),
+            (id)kIOSurfaceIsGlobal: @YES
         };
         IOSurfaceRef surface = IOSurfaceCreate((__bridge CFDictionaryRef)surfaceProps);
         if (!surface) {
